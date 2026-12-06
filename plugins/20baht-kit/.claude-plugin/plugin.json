@@ -1,0 +1,17 @@
+{
+  "name": "20baht-kit",
+  "version": "0.1.0",
+  "description": "Everything at once: the 20baht plugin with emil (UI and motion), modern-web-guidance and ego (browser).",
+  "author": {
+    "name": "bank20baht"
+  },
+  "homepage": "https://github.com/bank20baht/20baht-plugins",
+  "repository": "https://github.com/bank20baht/20baht-plugins",
+  "license": "MIT",
+  "dependencies": [
+    "20baht",
+    "emil",
+    "modern-web-guidance",
+    "ego"
+  ]
+}
