@@ -1,0 +1,19 @@
+{
+  "name": "20baht",
+  "version": "0.1.0",
+  "description": "Build apps on the @20baht libraries: forms and workflows from one JSON schema, Angular + Elysia, with the 20baht MCP server for docs and the form engine.",
+  "author": {
+    "name": "bank20baht"
+  },
+  "homepage": "https://github.com/bank20baht/20baht-plugins",
+  "repository": "https://github.com/bank20baht/20baht-plugins",
+  "license": "MIT",
+  "keywords": [
+    "20baht",
+    "bahtui",
+    "forms",
+    "workflows",
+    "angular",
+    "elysia"
+  ]
+}

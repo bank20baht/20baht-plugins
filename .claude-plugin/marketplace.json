@@ -1,0 +1,17 @@
+{
+  "name": "20baht",
+  "metadata": {
+    "description": "Claude Code plugins for building apps on the @20baht libraries."
+  },
+  "owner": {
+    "name": "bank20baht"
+  },
+  "plugins": [
+    {
+      "name": "20baht",
+      "source": "./plugins/20baht",
+      "description": "Build apps on the @20baht libraries: forms and workflows from one JSON schema, Angular + Elysia, with the 20baht MCP server for docs and the form engine.",
+      "version": "0.1.0"
+    }
+  ]
+}
