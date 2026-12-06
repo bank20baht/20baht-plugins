@@ -1,0 +1,11 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "20baht",
+  "version": "0.1.1",
+  "description": "Build apps on the @20baht libraries with skills and the 20baht MCP server.",
+  "author": { "name": "bank20baht" },
+  "homepage": "https://github.com/bank20baht/20baht-plugins",
+  "repository": "https://github.com/bank20baht/20baht-plugins",
+  "license": "MIT",
+  "keywords": ["20baht", "bahtui", "forms", "workflows", "angular", "elysia"]
+}

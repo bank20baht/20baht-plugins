@@ -1,13 +1,22 @@
 # 20baht
 
-Claude Code plugins for building apps on the [`@20baht`](https://www.npmjs.com/search?q=%4020baht) libraries.
+Claude Code and Codex plugin for building apps on the [`@20baht`](https://www.npmjs.com/search?q=%4020baht) libraries.
 
-## Install
+## Install in Claude Code
 
 ```
 /plugin marketplace add bank20baht/20baht-plugins
 /plugin install 20baht@20baht
 ```
+
+## Install in Codex
+
+```sh
+codex plugin marketplace add bank20baht/20baht-plugins
+codex plugin add 20baht@20baht
+```
+
+Start a new Codex session after installation. Both clients use the same skills and MCP server.
 
 ## `20baht`
 

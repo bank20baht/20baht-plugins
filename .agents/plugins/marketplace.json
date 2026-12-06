@@ -1,0 +1,58 @@
+{
+  "name": "20baht",
+  "interface": {
+    "displayName": "20baht"
+  },
+  "plugins": [
+    {
+      "name": "20baht",
+      "source": {
+        "source": "local",
+        "path": "./plugins/20baht"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity",
+      "version": "0.1.1"
+    },
+    {
+      "name": "emil",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/emilkowalski/skills.git"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Design"
+    },
+    {
+      "name": "modern-web-guidance",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/GoogleChrome/modern-web-guidance.git"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    },
+    {
+      "name": "ego",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/citrolabs/ego-lite.git",
+        "path": "plugins/ego"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
