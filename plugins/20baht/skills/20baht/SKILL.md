@@ -57,6 +57,8 @@ What the scaffold already wires, so do not redo it by hand:
 - `@20baht/ui` elements are registered once (`void import('@20baht/ui')`) and used through `BAHT_UI` from
   `@20baht/angular`.
 - The toolchain is `@20baht/strict`: every lint rule is an error, and `bun run check` is the gate.
+- `.claude/settings.json` enables the `20baht` Claude Code plugin (these skills and the MCP server) from the
+  `bank20baht/20baht-plugins` marketplace, with `emil` and `modern-web-guidance` for the web app.
 
 Layers inside a web app, enforced by dependency-cruiser: pages in `modules/<page>/`, what a page asks the
 server in `services/`, `core/` and `shared/` below them. Lower layers never import a page.
