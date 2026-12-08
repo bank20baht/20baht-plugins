@@ -107,7 +107,8 @@ export default flow({
 ```
 
 Handlers return where the run goes (`goto`, `end`; nothing: the next step in order) and ask effects
-(`notify`, `sendMail`, `workNote`, `setField`, `updateRecord`, `runPlaybook`) that come back as data
+(`notify`, `sendMail`, `workNote`, `setField`, `updateRecord`, `runPlaybook`, `sendWebhook`) that come
+back as data
 for the host. Give every side the runners: `registry: { script: await loadScriptRunner(), flow: await
 loadFlowRunner() }` on `<baht-workflow>`, `createRuns` (with `effects` to keep what was asked) and the
 async validators. `extractFlow(source, { forms })` (`@20baht/script/flow`) reads the diagram
