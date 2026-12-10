@@ -78,7 +78,8 @@ validateSubmission(schema, {
 ```
 
 Rule vocabulary: conditions `{ field, op, value | value_field }` combined with `and` / `or` / `not`; ops
-`eq ne gt gte lt lte in notIn contains notContains startsWith endsWith isEmpty isNotEmpty`; actions
+`eq ne gt gte lt lte in not_in contains not_contains starts_with ends_with empty not_empty` (any other
+`op` is refused by `parseSchema`; the camelCase `isEmpty`, `notIn`, … of before 0.7 are read as these); actions
 `show hide enable disable readonly required optional`, `setValue` (with a value expression), and
 `showForm hideForm skipForm`. Rules carry `priority` (higher wins, ties go to the later rule) and an
 optional `flag`. Row-scoped rules address one repeater row: `Account.accounts[].type` in a condition,

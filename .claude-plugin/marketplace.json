@@ -11,7 +11,7 @@
       "name": "20baht",
       "source": "./plugins/20baht",
       "description": "Build apps on the @20baht libraries: forms and workflows from one JSON schema, Angular + Elysia, with the 20baht MCP server for docs and the form engine.",
-      "version": "0.1.5"
+      "version": "0.1.6"
     },
     {
       "name": "20baht-kit",
