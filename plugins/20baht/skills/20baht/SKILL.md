@@ -10,7 +10,8 @@ app (or a Native Federation host and remotes) and an **Elysia** server, sharing 
 schema, and one identity server. This skill is the map: which library does which job, and how they meet. Each
 library's README is the reference: the `20baht` MCP server (`https://bahtui-mcp.20baht-bank.workers.dev/mcp`,
 installed with the `20baht` plugin) serves them (`list_libraries`, `get_library`, `get_doc`, `search_docs`)
-and runs the form engine (`parse_schema`, `evaluate_rules`, `explore_workflow`).
+and runs the engine on your JSON (`parse_schema`, `evaluate_rules`, `explore_workflow`, `validate_submission`,
+and `check_definition` for a dashboard, a sheet, a layout or a workflow with a flow script).
 
 Check `npm view @20baht/<name> version` before quoting a version: the libraries do not all share one number.
 
@@ -34,6 +35,7 @@ approval steps to an app that only collects and validates data.
 ```sh
 bunx @20baht/cli create shop                # apps/web (Angular), apps/server (Elysia), packages/kit
 bunx @20baht/cli create shop --federation   # apps/shell (dynamic host) + apps/hello-web (remote) instead of apps/web
+bunx @20baht/cli create shop --data-first   # forms, classes and pages kept as data in Postgres (see below)
 cd shop && bun run dev                      # web :4200, server :3001
 bun run check                               # lint, format, typecheck, boundaries, knip, dup, build, test
 ```
@@ -69,6 +71,12 @@ and the page in the routes and the navigator.
 With `--federation`: the host reads its remotes from `federation.manifest.json` at runtime;
 `20baht g remote <name>` adds one; apps never import each other; every app shares `@20baht/ui` as one copy.
 
+With `--data-first`: the same app, but its forms, classes and pages are rows, not files. The server has the
+`@20baht/definitions`, `@20baht/records`, `@20baht/access` and `@20baht/audit` routes and its own sign-in
+(`@20baht/elysia-oauth-provider`, PKCE); the web app draws every page with `@20baht/shell`; `apps/builder` edits
+the definitions with `<baht-builder>`. It needs a Postgres (`--database-url`), and `20baht g module <name>` writes
+a class as JSON the server seeds, not a page.
+
 ## Which library for which job
 
 | Job | Library | Entry |
@@ -80,11 +88,15 @@ With `--federation`: the host reads its remotes from `federation.manifest.json` 
 | Run rules or a workflow with no DOM (server, tests, scripts) | `@20baht/engine` | `evaluate`, `walkPath`, `updateWorkflow`, `advanceRun` |
 | Keep a workflow run on the server: tasks, inbox, decisions | `@20baht/runs` | `/pg` `runTables()`, `createRuns({ db, tables, resolve, authorize })` |
 | A workflow's logic as one script (routing, effects, form logic), run sandboxed and drawn as a diagram | `@20baht/script` (+ `<baht-flow-graph>` in `@20baht/ui`, `@20baht/script-editor`) | `loadFlowRunner()` → `registry.flow`, `loadScriptRunner()` → `registry.script`; `/flow` `extractFlow`, `compileFlow` |
-| Keep form, workflow and dashboard definitions in the database: draft, publish, activate | `@20baht/definitions` | `createDefinitions({ storage })`, `/pg` `pgStorage`, `/elysia` `definitionRoutes` |
+| Keep form, workflow, dashboard, sheet and layout definitions in the database: draft, publish, activate | `@20baht/definitions` | `createDefinitions({ storage })`, `/pg` `pgStorage`, `/elysia` `definitionRoutes` |
+| Edit those definitions in a browser: forms, rules, steps, a flow script, sheets, with a live preview | `@20baht/builder` | `import '@20baht/builder/element'` (`<baht-builder>`, `value` / `baht-change`), `/builder.css`; Angular `@20baht/angular/builder` |
 | Records of classes kept as data (a CMDB, assets, tickets): a class tree whose fields are a form, numbering, relations, lists | `@20baht/records` | `createRecords({ storage, registry, hooks })`, `/pg` `recordTables` + `pgStorage`, `/elysia` `recordRoutes`; a `reference` field picks `records:<class>` |
 | Who may read, change and administer those records, and which fields they see: policy as data | `@20baht/access` | `createAccess({ storage, superRoles })`, `hooks: [withAccess(access)]`, `/pg` `policyTables`, `/elysia` `accessRoutes` |
 | Who changed what, in the same transaction as the change | `@20baht/audit` | `createAudit({ storage, admins })`, `hooks: [withAccess(access), withAudit(audit)]`, `/pg` `auditTables`, `/elysia` `auditRoutes` |
 | Pages for records with no page written: list, new, one record, from a layout | `@20baht/shell` | `recordsClient`, `import '@20baht/shell/element'` (the `<baht-record-*>` slots), Angular `provideShell({ client, slots })` + `entityRoutes()` from `@20baht/angular/shell`, layouts kept as `@20baht/definitions`' `layout` kind |
+| A fixed grid people fill like a spreadsheet: typed columns, sections of rows, no formulas | `@20baht/sheet` | `<baht-sheet>` (`/element`), `parseSheet`, `validateSheet` on the server, `sheetWorkbook` → .xlsx; `sheetFieldType()` makes it a form field |
+| A free spreadsheet: cells, formulas, styles, data sheets the server fills | `@20baht/spreadsheet` | `<baht-spreadsheet>` (`/element`), `parseBook`, `computeBook`, `bookWorkbook` → .xlsx |
+| A route whose answer every open page follows when the data changes (SSE, no polling) | `@20baht/live` | `createLive({ source, caller })`, `/elysia` `livePlugin` + `liveRoute`, `/pg` `liveTriggers`, `/browser` `liveClient`; Angular `liveSignal` |
 | A server's form, table and definitions routes declared once, under one policy | `@20baht/app` (+ `@20baht/app-elysia` on Elysia) | `defineApp({ forms, tables, definitions, caller, policy })`, `app.use(bahtApp(def))` |
 | Read or write a form's values from host code | `@20baht/store` | `createBahtStore()`, `store.bind(el)` |
 | Thai ID, tax ID, phone, card number, IBAN as a field format | `@20baht/formats` | `formatRegistry({ locale })` |
@@ -145,7 +157,7 @@ rows (`el.rows = { expenses }`, aggregated in the browser) or `el.load`, which p
 server answers with `dashboardData({ dashboard, answer })` (`@20baht/dashboard`): it folds the filters into the
 query of the definition **it** holds, never one a browser sent, and `answer` runs it, with
 `aggregateQuery(sql, shape).sql(query)` on Postgres or `aggregateRows` in memory. `@20baht/definitions` keeps
-dashboards as a third kind; `parseDashboard` is the gate. The charts (`<baht-bar-chart>` and the rest) live in
+dashboards as a kind of their own; `parseDashboard` is the gate. The charts (`<baht-bar-chart>` and the rest) live in
 this package alone: register `@20baht/dashboard/element`, link `@20baht/dashboard/dashboard.css` after
 `@20baht/ui/tokens.css`, and in Angular import the directives from `@20baht/angular/dashboard`
 (`@20baht/ui` re-exported nine of them until 0.5).
@@ -242,12 +254,13 @@ Everything below is on the `20baht` MCP server (`get_doc(id)` unless said otherw
 | For | Read |
 | --- | --- |
 | Form and workflow JSON, rules, approval steps | skill `bahtui` (`guide/authoring`); `spec/00-overview` … `spec/07-naming-map` |
-| Dashboards, live queries, scripts, sheets | `spec/08-dashboard`, `spec/09-live`, `spec/10-scripts`, `spec/11-sheet` |
-| Elements, tokens, theming, SSR | `guide/ui`, `core/theming`, `core/ssr`, `core/frameworks/angular` (or `react`, `vanilla`) |
-| Server validation | `guide/validator` |
-| Host state | `guide/store` |
-| The CLI and what a scaffold contains | `guide/cli`, `readme/cli` |
-| The exact TypeScript of a schema | `engine/types` |
+| Dashboards, live queries, scripts, sheets, spreadsheets | `spec/08-dashboard`, `spec/09-live`, `spec/10-scripts`, `spec/11-sheet`, `spec/12-spreadsheet` |
+| Records, who may touch them, their trail, their pages | `spec/13-records`, `spec/14-access`, `spec/15-audit`, `spec/16-shell` |
+| Elements, tokens, theming, SSR | `get_library('ui')`, `core/theming`, `core/ssr`, `core/frameworks/angular` (or `react`, `vanilla`); one element: `find_component`, `get_component` |
+| Server validation | `get_library('validator')` |
+| Host state | `get_library('store')` |
+| The CLI and what a scaffold contains | `get_library('cli')` |
+| The exact TypeScript of a schema | `engine/types` (large: `get_doc('engine/types', { outline: true })`, then one `section`) |
 | Any library | `get_library('<name>')`: its entry points, peers and README |
 
 `get_doc('guide/ecosystem')` is this page, `list_libraries` the table above with current versions, and
