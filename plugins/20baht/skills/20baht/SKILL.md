@@ -62,6 +62,9 @@ What the scaffold already wires, so do not redo it by hand:
 
 Layers inside a web app, enforced by dependency-cruiser: pages in `modules/<page>/`, what a page asks the
 server in `services/`, `core/` and `shared/` below them. Lower layers never import a page.
+`20baht g module <name> --fields "title:text:required,…"` adds such a page with a `<baht-form>`: the
+form declared on the server (`apps/server/src/modules/<name>/`), its two routes, a test, the service,
+and the page in the routes and the navigator.
 
 With `--federation`: the host reads its remotes from `federation.manifest.json` at runtime;
 `20baht g remote <name>` adds one; apps never import each other; every app shares `@20baht/ui` as one copy.

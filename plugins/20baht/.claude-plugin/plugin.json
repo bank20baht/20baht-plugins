@@ -1,6 +1,6 @@
 {
   "name": "20baht",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Build apps on the @20baht libraries: forms and workflows from one JSON schema, Angular + Elysia, with the 20baht MCP server for docs and the form engine.",
   "author": {
     "name": "bank20baht"
