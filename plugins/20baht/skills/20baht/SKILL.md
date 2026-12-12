@@ -86,11 +86,11 @@ a class as JSON the server seeds, not a page.
 | Use those elements in Angular with typed inputs and outputs | `@20baht/angular` | `imports: [BAHT_UI]`, `[(value)]`, `*bahtCell` |
 | Check a submission on the server with the same rules | `@20baht/validator` | `parseSchema`, `validateSubmission`, `verifyReferences` |
 | Run rules or a workflow with no DOM (server, tests, scripts) | `@20baht/engine` | `evaluate`, `walkPath`, `updateWorkflow`, `advanceRun` |
-| Keep a workflow run on the server: tasks, inbox, decisions | `@20baht/runs` | `/pg` `runTables()`, `createRuns({ db, tables, resolve, authorize })` |
+| Keep a workflow run on the server: tasks, inbox, decisions | `@20baht/runs` | `/pg` `runTables()`, `createRuns({ db, tables, resolve, authorize })`; `start({ …, subject })` + `of(subject)`, `overdue()` for steps with a due time |
 | A workflow's logic as one script (routing, effects, form logic), run sandboxed and drawn as a diagram | `@20baht/script` (+ `<baht-flow-graph>` in `@20baht/ui`, `@20baht/script-editor`) | `loadFlowRunner()` → `registry.flow`, `loadScriptRunner()` → `registry.script`; `/flow` `extractFlow`, `compileFlow` |
 | Keep form, workflow, dashboard, sheet and layout definitions in the database: draft, publish, activate | `@20baht/definitions` | `createDefinitions({ storage })`, `/pg` `pgStorage`, `/elysia` `definitionRoutes` |
 | Edit those definitions in a browser: forms, rules, steps, a flow script, sheets, with a live preview | `@20baht/builder` | `import '@20baht/builder/element'` (`<baht-builder>`, `value` / `baht-change`), `/builder.css`; Angular `@20baht/angular/builder` |
-| Records of classes kept as data (a CMDB, assets, tickets): a class tree whose fields are a form, numbering, relations, lists | `@20baht/records` | `createRecords({ storage, registry, hooks })`, `/pg` `recordTables` + `pgStorage`, `/elysia` `recordRoutes`; a `reference` field picks `records:<class>` |
+| Records of classes kept as data (a CMDB, assets, tickets): a class tree whose fields are a form, numbering, relations, lists | `@20baht/records` | `createRecords({ storage, registry, hooks })`, `/pg` `recordTables` + `pgStorage`, `/elysia` `recordRoutes`; a `reference` field picks `records:<class>`; `create` / `update` with `{ tx }` in your own transaction; `recordEffects` carries out a flow script's `updateRecord` |
 | Who may read, change and administer those records, and which fields they see: policy as data | `@20baht/access` | `createAccess({ storage, superRoles })`, `hooks: [withAccess(access)]`, `/pg` `policyTables`, `/elysia` `accessRoutes` |
 | Who changed what, in the same transaction as the change | `@20baht/audit` | `createAudit({ storage, admins })`, `hooks: [withAccess(access), withAudit(audit)]`, `/pg` `auditTables`, `/elysia` `auditRoutes` |
 | Pages for records with no page written: list, new, one record, from a layout | `@20baht/shell` | `recordsClient`, `import '@20baht/shell/element'` (the `<baht-record-*>` slots), Angular `provideShell({ client, slots })` + `entityRoutes()` from `@20baht/angular/shell`, layouts kept as `@20baht/definitions`' `layout` kind |
@@ -102,12 +102,13 @@ a class as JSON the server seeds, not a page.
 | Thai ID, tax ID, phone, card number, IBAN as a field format | `@20baht/formats` | `formatRegistry({ locale })` |
 | Due dates in working days | `@20baht/workdays` | `workCalendar({ weekend, holidays, timeZone })` |
 | Export rows as CSV or an Excel workbook (Thai that opens in Excel) | `@20baht/export` | `csv` / `csvStream` / `xlsx(sheets)`, `tableColumns(table)`, `download(body, filename)` |
+| Read rows in from a CSV file, each checked against a form | `@20baht/import` | `parseCsv` / `csvRows`, `guessColumns(header, form)`, `importRows(form, rows, { map })` → `valid` / `invalid`, `reportSheet(result)` |
 | Answer `<baht-table>` / `<baht-reference-dialog>` / a dashboard's datasets from Postgres | `@20baht/table-query` | `parseTableQuery`, `tableQuery(sql, shape)`, `aggregateQuery(sql, { from, columns })` |
 | Call the Elysia server from Angular with its types | `@20baht/ngx-eden` | `createEden<App>()`, `edenResource()` |
 | Sign people in through identity-server; verify its tokens | `@20baht/identity-client` | `/browser` `createIdentityClient`, `/server` `createIdentityVerifier` |
 | Guard Elysia routes with OAuth 2.1 tokens and scopes | `@20baht/elysia-resource-server` | `resourceServer({ resource, authorizationServers })` |
 | A retried POST must not write twice (`Idempotency-Key`) | `@20baht/elysia-idempotency` | `idempotency({ store, scope })`, route option `idempotent`; `/pg` `pgStore`, `/sqlite` `sqliteStore` |
-| Test a workflow or a form's server validation | `@20baht/testing` (dev dependency) | `testWorkflow(definition)`, `testForm(form)` |
+| Test a workflow or a form's server validation | `@20baht/testing` (dev dependency) | `testWorkflow(definition)` (`advance({ hours })` + `overdue()` for a due time), `testForm(form)` |
 | Give agents the API as MCP tools | `@20baht/elysia-openapi-mcp` | `mcpify({ auth })` after `openapi()` |
 | Be an OAuth 2.1 authorization server yourself | `@20baht/elysia-oauth-provider` | `oauthProvider({ issuer, storage, … })` |
 | Animated illustrations for empty states and sign-in pages | `@20baht/stickers` | `<baht-sticker name="…">` |
@@ -194,6 +195,18 @@ written in the `recorded` hook, inside the same transaction. `resolve` says who 
 `assignment` target is (people, or a position anyone entitled may claim) and `authorize` whether this caller
 may decide now. Never work the path out yourself: the package asks the engine. Postgres only for now.
 
+A run started for something the app keeps says so once: `start({ …, subject: record.id })`. The package keeps
+`subject` and never reads it; it is on every run and port, on a flow script's `req.subject`, and
+`runs.of(subject)` answers that record's runs. A step whose `assignment` carries a due time (`due_in_hours`,
+`due_in_business_days`, `due_in_hours_by`; spec 03 §4.2) opens tasks with a `due_at`. The package has no clock:
+call `runs.overdue()` from your own schedule (a cron, a queue, a Worker's alarm). It answers each late task
+once, and on a workflow with a flow script asks its `overdue` handler for effects. A late task still waits and
+is decided as any other. With a calendar of your own, hand in `dueAt` (`@20baht/workdays`' `dueAfter` for
+working days); without it a working day is 24 hours on the clock. A flow script's `updateRecord` on
+`@20baht/records` is carried out in the move's transaction by handing `recordEffects(records, { principal, tx,
+tables })` to `createRuns`' `effects`; every other effect stays yours, after the commit
+(`get_library('runs')`, `get_library('records')`).
+
 **A table from Postgres.** `<baht-table>` posts a query; the server reads it with `parseTableQuery(body)`
 (refuse when `!parsed.ok`), refuses a column that is not in the shape (`unknownColumn`), and writes
 `where` / `orderBy` / `page` through drizzle's `sql`. Nothing the client sends becomes SQL text. Put your own
@@ -225,7 +238,7 @@ tool. `/mcp` is guarded by the same resource-server code.
 - **Persist `validateSubmission(...).data`**, not the request body: rule-hidden and flag-off fields are cleared
   there.
 - **An app that renders markdown fields lists `marked` and `dompurify` itself**; `@20baht/ui` only
-  peer-depends on them. One with date fields imports `@20baht/ui/css/datepicker.css` (the calendar is
+  peer-depends on them. One whose pages are printed imports `@20baht/ui/css/print.css` (opt-in; the elements unfold themselves for paper). One with date fields imports `@20baht/ui/css/datepicker.css` (the calendar is
   bahtui's own since 0.6: no package to install).
 - **A federation app lists `@20baht/engine` beside `@20baht/ui`**, and every host and remote is on the same
   `@20baht/*` and `@angular/*` versions: shared packages are strict singletons, and a mismatch fails at

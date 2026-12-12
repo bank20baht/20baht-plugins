@@ -118,6 +118,12 @@ async validators. `extractFlow(source, { forms })` (`@20baht/script/flow`) reads
 server's `check_definition` runs that check and returns the diagram); `<baht-script-editor kind="flow">`
 edits it.
 
+A handler sees `req = { number, subject, data, previous, user, now }`: `subject` is what the run is about
+(a record's id given at `start`, or `null`). `overdue(req, task)` is asked once for a task past its step's due
+time and **asks for effects only**: a `goto` or `end` returned there is an error of the source, so the publish
+is refused. `updateRecord(table, id, patch)` on `@20baht/records` is the one effect a library carries out
+(`recordEffects`, in the move's transaction); the rest are the host's.
+
 ## Approval steps on a server
 
 `<baht-workflow>` walks one person through a run. A workflow whose approval steps wait for other people
@@ -126,7 +132,11 @@ and moves the run with the same engine (`advanceRun`, `settleStep`), so browser 
 path. An approval step says who decides it with `assignment` (`assign_to` targets and a `rule`: `any`,
 `all` or `{ "quorum": n }`; spec 03 §4.1). The host answers two questions the JSON cannot: `resolve`
 (who is this target, here) and `authorize` (may this caller decide, now). Do not walk the path or count
-votes yourself. Details: the `20baht` skill and `get_library('runs')`.
+votes yourself. A step may also say how long its people have (spec 03 §4.2): `due_in_hours`,
+`due_in_business_days`, or `due_in_hours_by` (`{ fields, hours }`: hours looked up by answers collected before
+the step, their values joined with `-`); `due_in_business_days` counts first, then a `due_in_hours_by` match,
+then `due_in_hours`. Each is a number above 0 or `parseSchema` refuses it. Late is not a state: the task still
+waits, and the server is told once when the host calls `runs.overdue()`. Details: the `20baht` skill and `get_library('runs')`.
 
 ## Hard rules (engine invariants; violating one is always a bug)
 
