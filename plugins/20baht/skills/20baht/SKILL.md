@@ -106,7 +106,7 @@ a class as JSON the server seeds, not a page.
 | Answer `<baht-table>` / `<baht-reference-dialog>` / a dashboard's datasets from Postgres | `@20baht/table-query` | `parseTableQuery`, `tableQuery(sql, shape)`, `aggregateQuery(sql, { from, columns })` |
 | Call the Elysia server from Angular with its types | `@20baht/ngx-eden` | `createEden<App>()`, `edenResource()` |
 | Sign people in through identity-server; verify its tokens | `@20baht/identity-client` | `/browser` `createIdentityClient`, `/server` `createIdentityVerifier` |
-| Guard Elysia routes with OAuth 2.1 tokens and scopes | `@20baht/elysia-resource-server` | `resourceServer({ resource, authorizationServers })` |
+| Guard Elysia routes with OAuth 2.1 tokens and scopes | `@20baht/elysia-resource-server` | `/elysia`'s `resourceServer({ resource, authorizationServers })` |
 | A retried POST must not write twice (`Idempotency-Key`) | `@20baht/elysia-idempotency` | `idempotency({ store, scope })`, route option `idempotent`; `/pg` `pgStore`, `/sqlite` `sqliteStore` |
 | Test a workflow or a form's server validation | `@20baht/testing` (dev dependency) | `testWorkflow(definition)` (`advance({ hours })` + `overdue()` for a due time), `testForm(form)` |
 | Give agents the API as MCP tools | `@20baht/elysia-openapi-mcp` | `mcpify({ auth })` after `openapi()` |
@@ -219,7 +219,8 @@ conditions (the tenant, the caller) beside its `where` with `and(...)`.
 `IdentityJwksError`, which is a 503, not a 401. Key users by `token.subject`. In a federation app the sign-in
 pages, the guard and the interceptor live in one remote, with the session.
 
-**Scopes on routes.** `resourceServer({ resource, authorizationServers, scopesSupported })`, then
+**Scopes on routes.** `resourceServer({ resource, authorizationServers, scopesSupported })` (from
+`@20baht/elysia-resource-server/elysia`; the main entry is the framework-free check), then
 `{ auth: true }` or `{ scope: 'tasks:read' }` on a route, and `caller` in the handler. Your own web client
 unrestricted and everything else held to its scopes: `scopeLimited: (caller) => caller.clientId !== WEB_CLIENT_ID`
 with `denyUnscoped: true`.
