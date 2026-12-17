@@ -41,8 +41,8 @@ Then add the MCP server in that agent's MCP settings: an HTTP (streamable) serve
 ## `20baht`
 
 - **Skills**
-  - `20baht`: the map of the family: which library does which job, the `20baht create` scaffold, sign-in, tables, dashboards, approvals kept on a server, MCP, updating.
-  - `bahtui`: the authoring loop for form and workflow JSON: write, `parseSchema`, `evaluate` / `walkPath`, `exploreWorkflow`, `validateSubmission`.
+  - **`20baht`** covers app scaffolding, sign-in, tables, dashboards and shared actions across web, CLI, HTTP and MCP. Use it to resume approvals, generate a TypeScript SDK or review schema migrations.
+  - **`bahtui`** shows how to author form and workflow JSON, convert conditional CLI questions into a web workflow, explore paths and validate submissions.
 - **MCP server** `20baht` (`https://bahtui-mcp.20baht-bank.workers.dev/mcp`, no sign-in): every library's README and entry points, the spec, the element catalog, and the engine run for you (`parse_schema`, `evaluate_rules`, `explore_workflow`, `validate_submission`).
 
 ## Plugins by others, listed here

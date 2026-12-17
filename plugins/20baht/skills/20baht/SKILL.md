@@ -1,6 +1,6 @@
 ---
 name: 20baht
-description: Build or extend an app on the 20baht family (the @20baht npm scope) - an Angular web app and an Elysia server that share types, forms, tables, sign-in and an MCP endpoint. Use when starting an app (20baht create), collecting terminal answers (20baht prompt), choosing which @20baht library does a job, wiring sign-in through identity-server, guarding API routes with OAuth scopes, serving a <baht-table> from Postgres, exposing an API to agents over MCP, or moving an app to newer @20baht versions (20baht update).
+description: Use when building or upgrading a 20baht app, choosing @20baht packages, or sharing an action across web forms, an HTTP API, MCP, the CLI and a generated TypeScript SDK. Covers Angular, Elysia, sign-in, tenant policies, workflow approvals and schema migrations.
 ---
 
 # 20baht: one family, one app shape
@@ -15,17 +15,105 @@ and `check_definition` for a dashboard, a sheet, a layout or a workflow with a f
 
 Check `npm view @20baht/<name> version` before quoting a version: the libraries do not all share one number.
 
-## Ask for the same data in a terminal
+## Choose the input path
 
-Use `20baht prompt schema.json` for a form, workflow or compact question array.
-For CI use `20baht prompt schema.json --answers answers.json --non-interactive`.
-Read stdout as JSON. Passwords are included. Submit to an authorized server that validates the answers.
+- For a local form, workflow or question array, use `20baht prompt schema.json`.
+  Add `--answers answers.json --non-interactive` for CI. This only validates and returns
+  JSON. Passwords can appear in the result. Keep answers out of logs and source control.
+- To author questions or export a web definition, see the `bahtui` skill or
+  `get_doc('guide/authoring')`. Use `@20baht/prompt/schema` in the browser.
+- For an existing service, use its discovery endpoint and `20baht run`.
+  Check which actions the caller can see before choosing an ID. The documentation MCP
+  server describes libraries. The application's MCP endpoint executes its own actions.
 
-In TypeScript, `definePrompt(questions, { id, form })` from `@20baht/prompt` gives
-`prompt(target)` and `appForm(target, handler)` the same flat target. Import the builder from
-`@20baht/prompt/schema` for the browser. Pass its `schema` to `<baht-workflow>` or export it with
-`20baht prompt questions.json --schema`. Whole workflows return answers keyed by step.
-Use `get_library('prompt')` for the supported question keys, custom drivers and script restrictions.
+## Share an action across clients
+
+Use `defineApp({ actions, caller, policy })` from `@20baht/app`. Keep the target in a shared
+module. The following local echo example uses `open: true` only for a loopback demo.
+
+```ts
+import { appForm, defineApp, result } from '@20baht/app'
+import { definePrompt } from '@20baht/prompt/schema'
+
+const setup = definePrompt([
+  { id: 'name', type: 'input', message: 'Project name', required: true },
+])
+const app = defineApp({
+  open: true,
+  actions: {
+    setup: appForm(setup, result.Object({ name: result.String() }),
+      ({ data }) => ({ name: data.name })),
+  },
+})
+```
+
+- Render `setup.schema` with `<baht-workflow>`. Pass the named target `setup` to
+  `prompt(setup)` and `appForm` for flat answers. For a single form, pass its
+  `FormDefinition` to `<baht-form>` and `appForm`. Always declare the result schema.
+  Persist only the handler's validated `data`. Use `appTable(table, handler)` for search.
+- Serve `app.fetch` or mount `bahtApp(app)` from `@20baht/app-elysia`. For a real service
+  replace `open` with a server-resolved caller and a policy granting specific actions
+  and resources. Use `appMcp` from the adapter with `createMcpHandler(appMcp(app))`
+  from `@20baht/elysia-openapi-mcp` on an authenticated endpoint. Keep the unfiltered
+  OpenAPI source private. Recheck authorization at execution.
+- Under the API base, check `GET /.well-known/20baht` and the contract protocol before
+  collecting answers. `GET /actions` and `GET /actions/<id>` expose allowed contracts.
+  Check `shape`, `target` and `capabilities.prompt` on forms. When presentation is withheld,
+  use the host for uploads, dynamic options and server-only logic. Keep private defaults
+  out of published schemas.
+- Send `POST /actions/<id>` with JSON and the quoted contract revision as `If-Match`.
+  Map 422 issues by `ref`. On 409, reload and review changes before resubmitting.
+  Record `x-20baht-code` and `x-request-id` for diagnostics. MCP returns error details
+  in `structuredContent`. Avoid automatic retries after an uncertain write.
+
+### Remote CLI and SDK
+
+Use the trusted API base including any prefix. Substitute a permitted ID from `list`.
+Use `login` for an app advertising browser sign-in. For automation scope
+`TWENTYBAHT_TOKEN` to the intended profile and process.
+
+```sh
+20baht connect https://app.example/api --profile team
+20baht login --profile team
+20baht list --profile team
+20baht run setup --profile team --answers answers.json --non-interactive --json
+20baht generate sdk --profile team --out src/api
+20baht generate sdk --profile team --out src/api --check
+```
+
+Read successful JSON from stdout. With `--json`, remote submission errors go to stderr.
+Install `@20baht/app` in the SDK consumer. Import `createClient` from the generated
+module, supply `{ url, headers }` and check `sent.ok` before reading `sent.answer`.
+Dots in IDs group methods, so `leave.request` becomes `client.leave.request(data)`.
+Treat saved catalogues as private. Use `--from catalogue.json` for offline generation
+and a live profile for drift checks against the server.
+
+### Resume a workflow
+
+Import `startWorkflow` and `workflowActions` from `@20baht/app/runs`. Register
+`'leave.request': startWorkflow(leave, access)` and spread `...workflowActions(access)`
+into the same `actions` map. Resolve
+`{ tenant, caller, runs, inspect? }` from the authenticated request or return null.
+Grant `forms.submit` and `commands.execute` per resource. Scope the runs service to
+the tenant. For retryable starts use a stable `--key` per logical request.
+
+Use `20baht inbox`, `20baht resume <run-id>` and `20baht history <run-id>` with
+the same profile. Select `--task <id>` when multiple tasks match. Resume from the
+pinned definition and send the current run revision on decisions. Keep it separate
+from the HTTP contract revision. Include an explicit decision and any required comment.
+
+## Review changes to a published definition
+
+```sh
+20baht schema diff old.json new.json --json --fail-on-breaking
+20baht schema impact stored:leave@1 stored:leave@2 --profile team --runs runs.json
+20baht schema migrate old.json new.json --rows rows.json --map mapping.json
+```
+
+Use authorized exports. Missing counts mean unknown. Review blocked rows and the
+dry-run digest. For an approved write repeat the migration with
+`--apply --digest "$REVIEWED_DIGEST" --out migrated.json`. Keep the source for rollback.
+Activation affects new starts. Preserve active runs and their decision history.
 
 ## Take only what you need
 
@@ -109,7 +197,7 @@ a class as JSON the server seeds, not a page.
 | A fixed grid people fill like a spreadsheet: typed columns, sections of rows, no formulas | `@20baht/sheet` | `<baht-sheet>` (`/element`), `parseSheet`, `validateSheet` on the server, `sheetWorkbook` → .xlsx; `sheetFieldType()` makes it a form field |
 | A free spreadsheet: cells, formulas, styles, data sheets the server fills | `@20baht/spreadsheet` | `<baht-spreadsheet>` (`/element`), `parseBook`, `computeBook`, `bookWorkbook` → .xlsx |
 | A route whose answer every open page follows when the data changes (SSE, no polling) | `@20baht/live` | `createLive({ source, caller })`, `/elysia` `livePlugin` + `liveRoute`, `/pg` `liveTriggers`, `/browser` `liveClient`; Angular `liveSignal` |
-| A server's form, table and definitions routes declared once, under one policy | `@20baht/app` (+ `@20baht/app-elysia` on Elysia) | `defineApp({ forms, tables, definitions, caller, policy })`, `app.use(bahtApp(def))` |
+| A server's form, table and definitions routes declared once, under one policy | `@20baht/app` (+ `@20baht/app-elysia` on Elysia) | `defineApp({ actions, definitions, caller, policy })`, `app.use(bahtApp(def))` |
 | Read or write a form's values from host code | `@20baht/store` | `createBahtStore()`, `store.bind(el)` |
 | Thai ID, tax ID, phone, card number, IBAN as a field format | `@20baht/formats` | `formatRegistry({ locale })` |
 | Due dates in working days | `@20baht/workdays` | `workCalendar({ weekend, holidays, timeZone })` |
@@ -121,7 +209,7 @@ a class as JSON the server seeds, not a page.
 | Guard Elysia routes with OAuth 2.1 tokens and scopes | `@20baht/elysia-resource-server` | `/elysia`'s `resourceServer({ resource, authorizationServers })` |
 | A retried POST must not write twice (`Idempotency-Key`) | `@20baht/elysia-idempotency` | `idempotency({ store, scope })`, route option `idempotent`; `/pg` `pgStore`, `/sqlite` `sqliteStore` |
 | Test a workflow or a form's server validation | `@20baht/testing` (dev dependency) | `testWorkflow(definition)` (`advance({ hours })` + `overdue()` for a due time), `testForm(form)` |
-| Give agents the API as MCP tools | `@20baht/elysia-openapi-mcp` | `mcpify({ auth })` after `openapi()` |
+| Expose an independent OpenAPI service to agents | `@20baht/elysia-openapi-mcp` | `mcpify({ auth })` after `openapi()` |
 | Be an OAuth 2.1 authorization server yourself | `@20baht/elysia-oauth-provider` | `oauthProvider({ issuer, storage, … })` |
 | Animated illustrations for empty states and sign-in pages | `@20baht/stickers` | `<baht-sticker name="…">` |
 | Scaffold, generate, update | `@20baht/cli` | `20baht create / g / update`, `dev` / `build` |
@@ -164,7 +252,7 @@ gives an agent a tool whose arguments are the form's fields.
 
 **A dashboard from JSON.** One `DashboardDefinition` (spec 08): `filters` is a form, `datasets` are aggregate
 queries over a `source` the server answers, `widgets` draw them (`stat`, `bar`, `line`, `donut`, `heatmap`,
-`meter`, `table`, `text`, and since dashboard 0.2 `funnel`, `waterfall`, `pareto`, `lollipop`, `waffle`, `segmented`,
+`meter`, `table`, `text`, `funnel`, `waterfall`, `pareto`, `lollipop`, `waffle`, `segmented`,
 `treemap`, `radial_bar`, `gauge`, `bullet`, `dumbbell`, `slope`, `radar`, `scatter`, `sankey`). The web app sets `el.dashboard = json` on `<baht-dashboard>` and either hands it the
 rows (`el.rows = { expenses }`, aggregated in the browser) or `el.load`, which posts `{ dataset, filters }`. The
 server answers with `dashboardData({ dashboard, answer })` (`@20baht/dashboard`): it folds the filters into the
@@ -172,8 +260,7 @@ query of the definition **it** holds, never one a browser sent, and `answer` run
 `aggregateQuery(sql, shape).sql(query)` on Postgres or `aggregateRows` in memory. `@20baht/definitions` keeps
 dashboards as a kind of their own; `parseDashboard` is the gate. The charts (`<baht-bar-chart>` and the rest) live in
 this package alone: register `@20baht/dashboard/element`, link `@20baht/dashboard/dashboard.css` after
-`@20baht/ui/tokens.css`, and in Angular import the directives from `@20baht/angular/dashboard`
-(`@20baht/ui` re-exported nine of them until 0.5).
+`@20baht/ui/tokens.css`, and in Angular import the directives from `@20baht/angular/dashboard`.
 
 **A table from the same form.** `defineTable(form, { pick, extra, walk })` (`@20baht/engine`) declares the list of the
 records a form fills in: a field's label is the header, its type how the column filters, its options the choices.
@@ -205,7 +292,7 @@ records one decision and moves the run only when the step's `rule` is settled; `
 `reassign` are the other changes. An app with request and task tables of its own keeps them as a read model
 written in the `recorded` hook, inside the same transaction. `resolve` says who an
 `assignment` target is (people, or a position anyone entitled may claim) and `authorize` whether this caller
-may decide now. Never work the path out yourself: the package asks the engine. Postgres only for now.
+may decide now. Never work the path out yourself: the package asks the engine. Use Postgres for durable runs and the memory adapter for isolated tests.
 
 A run started for something the app keeps says so once: `start({ …, subject: record.id })`. The package keeps
 `subject` and never reads it; it is on every run and port, on a flow script's `req.subject`, and
@@ -237,7 +324,7 @@ pages, the guard and the interceptor live in one remote, with the session.
 unrestricted and everything else held to its scopes: `scopeLimited: (caller) => caller.clientId !== WEB_CLIENT_ID`
 with `denyUnscoped: true`.
 
-**The API as MCP tools.** `.use(openapi())` then `.use(mcpify({ auth: { resource, authorizationServers } }))`.
+**An independent Elysia API as MCP tools.** `.use(openapi())` then `.use(mcpify({ auth: { resource, authorizationServers } }))`.
 Tools come from the OpenAPI document, so a route needs `detail.summary` and a `response` schema to be a good
 tool. `/mcp` is guarded by the same resource-server code.
 
@@ -251,8 +338,7 @@ tool. `/mcp` is guarded by the same resource-server code.
 - **Persist `validateSubmission(...).data`**, not the request body: rule-hidden and flag-off fields are cleared
   there.
 - **An app that renders markdown fields lists `marked` and `dompurify` itself**; `@20baht/ui` only
-  peer-depends on them. One whose pages are printed imports `@20baht/ui/css/print.css` (opt-in; the elements unfold themselves for paper). One with date fields imports `@20baht/ui/css/datepicker.css` (the calendar is
-  bahtui's own since 0.6: no package to install).
+  peer-depends on them. One whose pages are printed imports `@20baht/ui/css/print.css` (opt-in; the elements unfold themselves for paper). One with date fields imports `@20baht/ui/css/datepicker.css`.
 - **A federation app lists `@20baht/engine` beside `@20baht/ui`**, and every host and remote is on the same
   `@20baht/*` and `@angular/*` versions: shared packages are strict singletons, and a mismatch fails at
   runtime, not at build.
@@ -264,10 +350,15 @@ tool. `/mcp` is guarded by the same resource-server code.
 
 ## Moving to newer versions
 
+When replacing legacy form and table maps, migrate server and clients together to
+`actions`, replace local prompt submission with `run`, and regenerate the SDK.
+Before upgrading an older runs table, pause writes and test a backup restore.
+See `get_library('runs')` for the `events` and `start_digest` migration with the
+host's table prefix. Verify a pending task and a fresh start before reopening writes.
+
 ```sh
 20baht update --dry-run   # every @20baht/* dependency to its latest, listed
 20baht update             # write it, then bun install
-20baht update 0.3.0       # that version instead, for each library that has it (also rolls back)
 ```
 
 It edits `package.json` files only. Read the libraries' changelogs for what changed, then `bun run check`. A

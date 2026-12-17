@@ -1,6 +1,6 @@
 ---
 name: bahtui
-description: Use when the user wants to create or edit a bahtui form or workflow schema (the JSON that @20baht/ui renders and @20baht/validator checks), add rules, approval steps, a flow script or reference lookups to one, check a schema with the engine, validate submissions on a server, or put a <baht-form> / <baht-workflow> on a page. Covers the authoring loop (parseSchema, evaluate, walkPath, exploreWorkflow, validateSubmission), the rule vocabulary and the engine's hard rules. Choosing among the @20baht libraries or starting an app is the 20baht skill.
+description: Use when authoring or debugging a 20baht form, workflow or question array. Covers baht-form, baht-workflow, conditional CLI prompts, rules, approval steps, scripts, references and server validation.
 ---
 
 # bahtui: one schema, every layer
@@ -16,7 +16,9 @@ and `@20baht/store` binds the state two-way for host code. Author once, validate
 | `@20baht/validator` | `parseSchema` gate, `validateSubmission`, `verifyReferences`, `exploreWorkflow`; peer `@20baht/engine` |
 | `@20baht/store` | key-value store bound to a form/workflow; React hooks |
 | `@20baht/angular` | Angular adapter: generated typed directives on every `<baht-*>`, `[(value)]`, store signals |
-| `@20baht/cli` | `20baht create / new / init / update / dev / build / g module / g model / g form / g types` |
+| `@20baht/prompt` | Convert question arrays to named steps and collect validated answers |
+| `@20baht/app` | Register a form target, result schema and authorized handler |
+| `@20baht/cli` | Local prompts, remote actions, SDK generation, schema comparison and migration |
 | `@20baht/dashboard` | a dashboard from one JSON definition (spec 08): `<baht-dashboard>`, the charts, `parseDashboard`, `dashboardData` for the server |
 | `@20baht/stickers` | `<baht-sticker>` animated illustrations that follow the `--baht-*` tokens |
 
@@ -24,6 +26,40 @@ Engine, ui, validator, store, angular, cli and strict share one version and are 
 version on their own. The rest of the family (sign-in, OAuth, the typed Angular client, tables, formats, working
 days) and how an app puts them together is the `20baht` skill.
 Check `list_libraries` (the `20baht` MCP server) or `npm view <pkg> version` before quoting a version.
+
+## Start with questions
+
+For a short wizard, save this as `questions.json`. Declare dependencies before the
+questions that use them. Keep IDs stable when changing labels.
+
+```json
+[
+  { "id": "name", "type": "input", "message": "ชื่อโปรเจกต์", "required": true },
+  { "id": "backend", "type": "confirm", "message": "ใช้ backend ไหม" },
+  { "id": "db", "type": "select", "message": "ใช้ DB อะไร",
+    "choices": ["postgres", "mysql"], "when": { "backend": true }, "required": true }
+]
+```
+
+```sh
+20baht prompt questions.json
+20baht prompt questions.json --schema --output setup.workflow.json
+20baht prompt questions.json --answers answers.json --non-interactive
+```
+
+- `readPrompt(questions)` from `@20baht/prompt/schema` returns a named target for
+  this array. Give `target.schema` to `<baht-workflow>` and the full target to
+  `appForm(target, output, handler)`. For a standalone form, bind the form definition
+  directly to `<baht-form>`. Use `@20baht/prompt/session` for a custom browser driver.
+- A named step accepts flat answers such as `{"name":"demo","backend":true,"db":"mysql"}`.
+  The full workflow uses answers keyed by step name. Check the shape before switching
+  from the questions file to the exported workflow.
+- Test a required visible field, a rejected option and a hidden stale value.
+  With `backend: false`, even a supplied `db` must disappear from the canonical data.
+  Try the Schema playground for local web, terminal, API and MCP previews.
+  For live integration verify the authenticated action separately.
+- See `get_library('prompt')` for supported question types and `get_doc('guide/ecosystem')`
+  for remote submission, SDK generation and migrations.
 
 ## The authoring loop
 
@@ -79,7 +115,7 @@ validateSubmission(schema, {
 
 Rule vocabulary: conditions `{ field, op, value | value_field }` combined with `and` / `or` / `not`; ops
 `eq ne gt gte lt lte in not_in contains not_contains starts_with ends_with empty not_empty` (any other
-`op` is refused by `parseSchema`; the camelCase `isEmpty`, `notIn`, … of before 0.7 are read as these); actions
+`op` is refused by `parseSchema`; legacy camelCase operators are normalized on read); actions
 `show hide enable disable readonly required optional`, `setValue` (with a value expression), and
 `showForm hideForm skipForm`. Rules carry `priority` (higher wins, ties go to the later rule) and an
 optional `flag`. Row-scoped rules address one repeater row: `Account.accounts[].type` in a condition,
