@@ -1,6 +1,6 @@
 ---
 name: 20baht
-description: Build or extend an app on the 20baht family (the @20baht npm scope) - an Angular web app and an Elysia server that share types, forms, tables, sign-in and an MCP endpoint. Use when starting an app (20baht create), choosing which @20baht library does a job, wiring sign-in through identity-server, guarding API routes with OAuth scopes, serving a <baht-table> from Postgres, exposing an API to agents over MCP, or moving an app to newer @20baht versions (20baht update).
+description: Build or extend an app on the 20baht family (the @20baht npm scope) - an Angular web app and an Elysia server that share types, forms, tables, sign-in and an MCP endpoint. Use when starting an app (20baht create), collecting terminal answers (20baht prompt), choosing which @20baht library does a job, wiring sign-in through identity-server, guarding API routes with OAuth scopes, serving a <baht-table> from Postgres, exposing an API to agents over MCP, or moving an app to newer @20baht versions (20baht update).
 ---
 
 # 20baht: one family, one app shape
@@ -14,6 +14,18 @@ and runs the engine on your JSON (`parse_schema`, `evaluate_rules`, `explore_wor
 and `check_definition` for a dashboard, a sheet, a layout or a workflow with a flow script).
 
 Check `npm view @20baht/<name> version` before quoting a version: the libraries do not all share one number.
+
+## Ask for the same data in a terminal
+
+Use `20baht prompt schema.json` for a form, workflow or compact question array.
+For CI use `20baht prompt schema.json --answers answers.json --non-interactive`.
+Read stdout as JSON. Passwords are included. Submit to an authorized server that validates the answers.
+
+In TypeScript, `definePrompt(questions, { id, form })` from `@20baht/prompt` gives
+`prompt(target)` and `appForm(target, handler)` the same flat target. Import the builder from
+`@20baht/prompt/schema` for the browser. Pass its `schema` to `<baht-workflow>` or export it with
+`20baht prompt questions.json --schema`. Whole workflows return answers keyed by step.
+Use `get_library('prompt')` for the supported question keys, custom drivers and script restrictions.
 
 ## Take only what you need
 
