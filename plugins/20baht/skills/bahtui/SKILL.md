@@ -21,6 +21,7 @@ and `@20baht/store` binds the state two-way for host code. Author once, validate
 | `@20baht/cli` | Local prompts, remote actions, SDK generation, schema comparison and migration |
 | `@20baht/dashboard` | a dashboard from one JSON definition (spec 08): `<baht-dashboard>`, the charts, `parseDashboard`, `dashboardData` for the server |
 | `@20baht/stickers` | `<baht-sticker>` animated illustrations that follow the `--baht-*` tokens |
+| `@20baht/devtools` | development only: every element event and workflow step on one timeline, with the rule that won each field |
 
 Engine, ui, validator, store, angular, cli and strict share one version and are released together; the others
 version on their own. The rest of the family (sign-in, OAuth, the typed Angular client, tables, formats, working
@@ -81,6 +82,34 @@ questions that use them. Keep IDs stable when changing labels.
    moves, unreached steps) should be empty. One answer per branch.
 5. **Test submissions:** `validateSubmission(schema, data, registry)` with a valid payload, an invalid one,
    and one smuggling a value into a rule-hidden field (it must come back cleared from `result.data`).
+6. **Write the runs down** in the workflow's `tests` (spec 10 §14), so the next edit cannot quietly change
+   where a request goes (below).
+7. **In the browser**, `<baht-devtools>` (`@20baht/devtools`, development only) shows every event and step on
+   one timeline, why each field flag changed (`A.reason.visible → false (sick-needs-reason · hide)`), and puts a
+   workflow back on any step.
+
+### A workflow's tests
+
+```json
+"tests": [{
+  "name": "A large purchase asks the CIO first",
+  "req": { "user": { "id": "ann" } },
+  "moves": [
+    { "submit": { "amount": 250000 }, "to": "Cio_Approval", "assign": ["role:cio"], "effects": ["notify"] },
+    { "decide": "approved", "to": "Manager_Approval" },
+    { "decide": "approved", "end": "completed" }
+  ]
+}]
+```
+
+A move does one thing on the step the run stands on (`submit` data, or `decide` `approved` / `rejected` with a
+`comment`) and expects what follows; every expectation is optional (`to`, `end`, `assign`, `effects`, where `[]`
+holds that none were asked). `runWorkflowTests(workflow, { flow })` (`@20baht/engine`) answers
+`{ name, ok, path, failure? }` per test; `path` is what `<baht-flow-graph>` takes as `trail`. The walk is the
+server's own `advanceRun`, for a workflow on rules as for one with a flow. `submit` data is **not validated**: a
+test is about the way a run goes, `validateSubmission` about what a form accepts. `parseSchema` gates the shape;
+`@20baht/definitions` runs the tests on every check, and the first failure refuses the publish (a flow's tests
+with no `registry.flow` are refused, never skipped).
 
 ### A worked workflow (runs as written)
 
@@ -152,7 +181,9 @@ loadFlowRunner() }` on `<baht-workflow>`, `createRuns` (with `effects` to keep w
 async validators. `extractFlow(source, { forms })` (`@20baht/script/flow`) reads the diagram
 `<baht-flow-graph>` draws; `@20baht/definitions` compiles and checks the script on publish (the MCP
 server's `check_definition` runs that check and returns the diagram); `<baht-script-editor kind="flow">`
-edits it.
+edits it. A script may call `console.log` / `info` / `warn` / `error` / `debug`: the calls go to the
+loaders' `onLog` (`loadFlowRunner({ onLog })`, `loadScriptRunner({ onLog })`: level, args as JSON, line,
+handler, form), also what a handler logged before it threw; without `onLog` they do nothing.
 
 A handler sees `req = { number, subject, data, previous, user, now }`: `subject` is what the run is about
 (a record's id given at `start`, or `null`). `overdue(req, task)` is asked once for a task past its step's due

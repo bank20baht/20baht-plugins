@@ -175,7 +175,11 @@ With `--data-first`: the same app, but its forms, classes and pages are rows, no
 `@20baht/definitions`, `@20baht/records`, `@20baht/access` and `@20baht/audit` routes and its own sign-in
 (`@20baht/elysia-oauth-provider`, PKCE); the web app draws every page with `@20baht/shell`; `apps/builder` edits
 the definitions with `<baht-builder>`. It needs a Postgres (`--database-url`), and `20baht g module <name>` writes
-a class as JSON the server seeds, not a page.
+a class as JSON the server seeds, not a page. The builder also makes dashboards, sheets and spreadsheets, and the web
+app draws each published one at `/dashboards`, `/sheets` and `/books`, reading only the records its reader may read.
+Where a form's submissions go (the inbox, or a record of a module, field by field) and the menu's order are
+settings kept in the database and changed on the builder's Settings page; `application.ts` holds only the defaults.
+Sign-in, the browser's request and the record packs come from `@20baht/platform`.
 
 ## Which library for which job
 
@@ -185,9 +189,9 @@ a class as JSON the server seeds, not a page.
 | A dashboard or a chart from JSON: filters, datasets, widgets | `@20baht/dashboard` | `<baht-dashboard>` (`/element`), `parseDashboard`, `dashboardData` + `/elysia` `dashboardRoute`; the charts (`<baht-bar-chart>`, `<baht-stat>`, …) |
 | Use those elements in Angular with typed inputs and outputs | `@20baht/angular` | `imports: [BAHT_UI]`, `[(value)]`, `*bahtCell` |
 | Check a submission on the server with the same rules | `@20baht/validator` | `parseSchema`, `validateSubmission`, `verifyReferences` |
-| Run rules or a workflow with no DOM (server, tests, scripts) | `@20baht/engine` | `evaluate`, `walkPath`, `updateWorkflow`, `advanceRun` |
+| Run rules or a workflow with no DOM (server, tests, scripts) | `@20baht/engine` | `evaluate`, `walkPath`, `updateWorkflow`, `advanceRun`; `runWorkflowTests(workflow, { flow })` for a workflow's own `tests` |
 | Keep a workflow run on the server: tasks, inbox, decisions | `@20baht/runs` | `/pg` `runTables()`, `createRuns({ db, tables, resolve, authorize })`; `start({ …, subject })` + `of(subject)`, `overdue()` for steps with a due time |
-| A workflow's logic as one script (routing, effects, form logic), run sandboxed and drawn as a diagram | `@20baht/script` (+ `<baht-flow-graph>` in `@20baht/ui`, `@20baht/script-editor`) | `loadFlowRunner()` → `registry.flow`, `loadScriptRunner()` → `registry.script`; `/flow` `extractFlow`, `compileFlow` |
+| A workflow's logic as one script (routing, effects, form logic), run sandboxed and drawn as a diagram | `@20baht/script` (+ `<baht-flow-graph>` in `@20baht/ui`, `@20baht/script-editor`) | `loadFlowRunner({ onLog })` → `registry.flow`, `loadScriptRunner({ onLog })` → `registry.script` (`onLog` hears the script's `console`); `/flow` `extractFlow`, `compileFlow` |
 | Keep form, workflow, dashboard, sheet and layout definitions in the database: draft, publish, activate | `@20baht/definitions` | `createDefinitions({ storage })`, `/pg` `pgStorage`, `/elysia` `definitionRoutes` |
 | Edit those definitions in a browser: forms, rules, steps, a flow script, sheets, with a live preview | `@20baht/builder` | `import '@20baht/builder/element'` (`<baht-builder>`, `value` / `baht-change`), `/builder.css`; Angular `@20baht/angular/builder` |
 | Records of classes kept as data (a CMDB, assets, tickets): a class tree whose fields are a form, numbering, relations, lists | `@20baht/records` | `createRecords({ storage, registry, hooks })`, `/pg` `recordTables` + `pgStorage`, `/elysia` `recordRoutes`; a `reference` field picks `records:<class>`; `create` / `update` with `{ tx }` in your own transaction; `recordEffects` carries out a flow script's `updateRecord` |
@@ -212,6 +216,10 @@ a class as JSON the server seeds, not a page.
 | Expose an independent OpenAPI service to agents | `@20baht/elysia-openapi-mcp` | `mcpify({ auth })` after `openapi()` |
 | Be an OAuth 2.1 authorization server yourself | `@20baht/elysia-oauth-provider` | `oauthProvider({ issuer, storage, … })` |
 | Animated illustrations for empty states and sign-in pages | `@20baht/stickers` | `<baht-sticker name="…">` |
+| Line icons that play when their button or link is hovered, for any renderer or a server | `@20baht/icon` | `iconSvg(name)`, `installIconMotion()`; `@20baht/ui` already draws them for every `icon` prop |
+| The elements in an Astro site, drawn on the server and live in an island | `@20baht/astro` | `integrations: [bahtui()]`, components from `@20baht/astro/elements` |
+| While developing: every element event and workflow step on one timeline, and why a field is shown, hidden, required or locked | `@20baht/devtools` (development only) | `import '@20baht/devtools/element'`, `<baht-devtools>`, `/devtools.css`; `createCollector()` without the panel |
+| A data-first app's sign-in, browser request and record packs (the `--data-first` scaffold wires it) | `@20baht/platform` | `/auth` `signIn({ issuer, storage, users, app })`, `/browser` `createRequest`, `installPack` |
 | Scaffold, generate, update | `@20baht/cli` | `20baht create / g / update`, `dev` / `build` |
 | Lint, tsconfig, prettier, boundaries for an app | `@20baht/strict` | `@20baht/strict/eslint`, `/tsconfig`, `/knip`, `/depcruise` |
 
@@ -292,7 +300,7 @@ records one decision and moves the run only when the step's `rule` is settled; `
 `reassign` are the other changes. An app with request and task tables of its own keeps them as a read model
 written in the `recorded` hook, inside the same transaction. `resolve` says who an
 `assignment` target is (people, or a position anyone entitled may claim) and `authorize` whether this caller
-may decide now. Never work the path out yourself: the package asks the engine. Use Postgres for durable runs and the memory adapter for isolated tests.
+may decide now: only `{ verdict: 'allowed' }` is a yes; `true`, nothing or a misspelt word is refused as `unavailable`. Never work the path out yourself: the package asks the engine. Use Postgres for durable runs and the memory adapter for isolated tests.
 
 A run started for something the app keeps says so once: `start({ …, subject: record.id })`. The package keeps
 `subject` and never reads it; it is on every run and port, on a flow script's `req.subject`, and
@@ -337,6 +345,11 @@ tool. `/mcp` is guarded by the same resource-server code.
 - **Wire JSON is snake_case** (`form_id`, `min_rows`); TypeScript props and events are camelCase.
 - **Persist `validateSubmission(...).data`**, not the request body: rule-hidden and flag-off fields are cleared
   there.
+- **Every error answer says a code and an id.** The `records`, `access`, `audit`, `definitions` and `app` routes
+  send `x-20baht-code` and `x-request-id` (exposed for CORS) on Elysia, with or without AOT, and on the fetch
+  handler. A body that is not JSON is `400 { reason: 'bad-body' }`; a failure is `500 { reason: 'failed' }`, never
+  the error's text. Log through `onError(error, request, { requestId })` (on each plugin and on `defineApp`;
+  `console.error` by default) and quote the id, not the message, to the person who reports it.
 - **An app that renders markdown fields lists `marked` and `dompurify` itself**; `@20baht/ui` only
   peer-depends on them. One whose pages are printed imports `@20baht/ui/css/print.css` (opt-in; the elements unfold themselves for paper). One with date fields imports `@20baht/ui/css/datepicker.css`.
 - **A federation app lists `@20baht/engine` beside `@20baht/ui`**, and every host and remote is on the same
@@ -362,7 +375,8 @@ host's table prefix. Verify a pending task and a fresh start before reopening wr
 ```
 
 It edits `package.json` files only. Read the libraries' changelogs for what changed, then `bun run check`. A
-remote built in another repo needs the same update there.
+remote built in another repo needs the same update there. `Definitions.check()` answers a promise: await it
+(the flow compiler now loads the first time a flow is checked).
 
 ## Where to read next
 
