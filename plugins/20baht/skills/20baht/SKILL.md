@@ -51,7 +51,7 @@ const app = defineApp({
   `prompt(setup)` and `appForm` for flat answers. For a single form, pass its
   `FormDefinition` to `<baht-form>` and `appForm`. Always declare the result schema.
   Persist only the handler's validated `data`. Use `appTable(table, handler)` for search.
-- Serve `app.fetch` or mount `bahtApp(app)` from `@20baht/app-elysia`. For a real service
+- Serve `app.fetch` or mount `bahtApp(app)` from `@20baht/app/elysia`. For a real service
   replace `open` with a server-resolved caller and a policy granting specific actions
   and resources. Use `appMcp` from the adapter with `createMcpHandler(appMcp(app))`
   from `@20baht/elysia-openapi-mcp` on an authenticated endpoint. Keep the unfiltered
@@ -125,7 +125,7 @@ Nothing here needs the rest. Most apps stop at the first or second line:
 | A form whose fields react to each other | the same: rules are part of the schema (a one-form workflow) | |
 | A wizard one person walks through | the same: `<baht-workflow>` | |
 | Approvals that wait for other people | add `@20baht/runs` (Postgres, drizzle) | only then tasks, an inbox, `resolve` and `authorize` |
-| One job with no forms at all | that library alone: `formats`, `workdays`, `export`, `table-query`, `identity-client`, `ngx-eden`, the four `elysia-*` | they import no other `@20baht` library |
+| One job with no forms at all | that library alone: `std` (`/formats`, `/workdays`, `/export`), `table-query`, `identity-client`, the four `elysia-*` | they import no other `@20baht` library |
 
 A form with no approver is the base case, not a cut-down one. Do not add `@20baht/runs`, an `assignment` or
 approval steps to an app that only collects and validates data.
@@ -172,14 +172,14 @@ With `--federation`: the host reads its remotes from `federation.manifest.json` 
 `20baht g remote <name>` adds one; apps never import each other; every app shares `@20baht/ui` as one copy.
 
 With `--data-first`: the same app, but its forms, classes and pages are rows, not files. The server has the
-`@20baht/definitions`, `@20baht/records`, `@20baht/access` and `@20baht/audit` routes and its own sign-in
+`@20baht/definitions`, `@20baht/records`, `@20baht/records/access` and `@20baht/audit` routes and its own sign-in
 (`@20baht/elysia-oauth-provider`, PKCE); the web app draws every page with `@20baht/shell`; `apps/builder` edits
 the definitions with `<baht-builder>`. It needs a Postgres (`--database-url`), and `20baht g module <name>` writes
 a class as JSON the server seeds, not a page. The builder also makes dashboards, sheets and spreadsheets, and the web
 app draws each published one at `/dashboards`, `/sheets` and `/books`, reading only the records its reader may read.
 Where a form's submissions go (the inbox, or a record of a module, field by field) and the menu's order are
 settings kept in the database and changed on the builder's Settings page; `application.ts` holds only the defaults.
-Sign-in, the browser's request and the record packs come from `@20baht/platform`.
+Sign-in, the people and who a step is asked of, who sees a workflow's requests, the lists of work, the browser's request and the record packs come from `@20baht/platform`.
 
 ## Which library for which job
 
@@ -192,34 +192,34 @@ Sign-in, the browser's request and the record packs come from `@20baht/platform`
 | Run rules or a workflow with no DOM (server, tests, scripts) | `@20baht/engine` | `evaluate`, `walkPath`, `updateWorkflow`, `advanceRun`; `runWorkflowTests(workflow, { flow })` for a workflow's own `tests` |
 | Keep a workflow run on the server: tasks, inbox, decisions | `@20baht/runs` | `/pg` `runTables()`, `createRuns({ db, tables, resolve, authorize })`; `start({ …, subject })` + `of(subject)`, `overdue()` for steps with a due time |
 | A workflow's logic as one script (routing, effects, form logic), run sandboxed and drawn as a diagram | `@20baht/script` (+ `<baht-flow-graph>` in `@20baht/ui`, `@20baht/script-editor`) | `loadFlowRunner({ onLog })` → `registry.flow`, `loadScriptRunner({ onLog })` → `registry.script` (`onLog` hears the script's `console`); `/flow` `extractFlow`, `compileFlow` |
-| Keep form, workflow, dashboard, sheet and layout definitions in the database: draft, publish, activate | `@20baht/definitions` | `createDefinitions({ storage })`, `/pg` `pgStorage`, `/elysia` `definitionRoutes` |
+| Keep form, workflow, dashboard, sheet and layout definitions in the database: draft, publish, activate | `@20baht/definitions` | `createDefinitions({ storage, kinds: [dashboardKind, sheetKind, layoutKind], flowReader: () => import('@20baht/script/flow') })` (each kind from its own package; a form and a workflow need none), `/pg` `pgStorage`, `/elysia` `definitionRoutes` |
 | Edit those definitions in a browser: forms, rules, steps, a flow script, sheets, with a live preview | `@20baht/builder` | `import '@20baht/builder/element'` (`<baht-builder>`, `value` / `baht-change`), `/builder.css`; Angular `@20baht/angular/builder` |
 | Records of classes kept as data (a CMDB, assets, tickets): a class tree whose fields are a form, numbering, relations, lists | `@20baht/records` | `createRecords({ storage, registry, hooks })`, `/pg` `recordTables` + `pgStorage`, `/elysia` `recordRoutes`; a `reference` field picks `records:<class>`; `create` / `update` with `{ tx }` in your own transaction; `recordEffects` carries out a flow script's `updateRecord` |
-| Who may read, change and administer those records, and which fields they see: policy as data | `@20baht/access` | `createAccess({ storage, superRoles })`, `hooks: [withAccess(access)]`, `/pg` `policyTables`, `/elysia` `accessRoutes` |
+| Who may read, change and administer those records, and which fields they see: policy as data | `@20baht/records/access` | `createAccess({ storage, superRoles })`, `hooks: [withAccess(access)]`, `/pg` `policyTables`, `/elysia` `accessRoutes` |
 | Who changed what, in the same transaction as the change | `@20baht/audit` | `createAudit({ storage, admins })`, `hooks: [withAccess(access), withAudit(audit)]`, `/pg` `auditTables`, `/elysia` `auditRoutes` |
 | Pages for records with no page written: list, new, one record, from a layout | `@20baht/shell` | `recordsClient`, `import '@20baht/shell/element'` (the `<baht-record-*>` slots), Angular `provideShell({ client, slots })` + `entityRoutes()` from `@20baht/angular/shell`, layouts kept as `@20baht/definitions`' `layout` kind |
 | A fixed grid people fill like a spreadsheet: typed columns, sections of rows, no formulas | `@20baht/sheet` | `<baht-sheet>` (`/element`), `parseSheet`, `validateSheet` on the server, `sheetWorkbook` → .xlsx; `sheetFieldType()` makes it a form field |
 | A free spreadsheet: cells, formulas, styles, data sheets the server fills | `@20baht/spreadsheet` | `<baht-spreadsheet>` (`/element`), `parseBook`, `computeBook`, `bookWorkbook` → .xlsx |
 | A route whose answer every open page follows when the data changes (SSE, no polling) | `@20baht/live` | `createLive({ source, caller })`, `/elysia` `livePlugin` + `liveRoute`, `/pg` `liveTriggers`, `/browser` `liveClient`; Angular `liveSignal` |
-| A server's form, table and definitions routes declared once, under one policy | `@20baht/app` (+ `@20baht/app-elysia` on Elysia) | `defineApp({ actions, definitions, caller, policy })`, `app.use(bahtApp(def))` |
-| Read or write a form's values from host code | `@20baht/store` | `createBahtStore()`, `store.bind(el)` |
-| Thai ID, tax ID, phone, card number, IBAN as a field format | `@20baht/formats` | `formatRegistry({ locale })` |
-| Due dates in working days | `@20baht/workdays` | `workCalendar({ weekend, holidays, timeZone })` |
-| Export rows as CSV or an Excel workbook (Thai that opens in Excel) | `@20baht/export` | `csv` / `csvStream` / `xlsx(sheets)`, `tableColumns(table)`, `download(body, filename)` |
+| A server's form, table and definitions routes declared once, under one policy | `@20baht/app` (+ `@20baht/app/elysia` on Elysia) | `defineApp({ actions, definitions, caller, policy })`, `app.use(bahtApp(def))` |
+| Read or write a form's values from host code | `@20baht/ui/store` | `createBahtStore()`, `store.bind(el)` |
+| Thai ID, tax ID, phone, card number, IBAN as a field format | `@20baht/std/formats` | `formatRegistry({ locale })` |
+| Due dates in working days | `@20baht/std/workdays` | `workCalendar({ weekend, holidays, timeZone })` |
+| Export rows as CSV or an Excel workbook (Thai that opens in Excel) | `@20baht/std/export` | `csv` / `csvStream` / `xlsx(sheets)`, `tableColumns(table)`, `download(body, filename)` |
 | Read rows in from a CSV file, each checked against a form | `@20baht/import` | `parseCsv` / `csvRows`, `guessColumns(header, form)`, `importRows(form, rows, { map })` → `valid` / `invalid`, `reportSheet(result)` |
 | Answer `<baht-table>` / `<baht-reference-dialog>` / a dashboard's datasets from Postgres | `@20baht/table-query` | `parseTableQuery`, `tableQuery(sql, shape)`, `aggregateQuery(sql, { from, columns })` |
-| Call the Elysia server from Angular with its types | `@20baht/ngx-eden` | `createEden<App>()`, `edenResource()` |
+| Call the Elysia server from Angular with its types | `@20baht/angular/eden` | `createEden<App>()`, `edenResource()` |
 | Sign people in through identity-server; verify its tokens | `@20baht/identity-client` | `/browser` `createIdentityClient`, `/server` `createIdentityVerifier` |
 | Guard Elysia routes with OAuth 2.1 tokens and scopes | `@20baht/elysia-resource-server` | `/elysia`'s `resourceServer({ resource, authorizationServers })` |
 | A retried POST must not write twice (`Idempotency-Key`) | `@20baht/elysia-idempotency` | `idempotency({ store, scope })`, route option `idempotent`; `/pg` `pgStore`, `/sqlite` `sqliteStore` |
-| Test a workflow or a form's server validation | `@20baht/testing` (dev dependency) | `testWorkflow(definition)` (`advance({ hours })` + `overdue()` for a due time), `testForm(form)` |
+| Test a workflow or a form's server validation | `@20baht/runs/testing` (dev dependency) | `testWorkflow(definition)` (`advance({ hours })` + `overdue()` for a due time), `testForm(form)` |
 | Expose an independent OpenAPI service to agents | `@20baht/elysia-openapi-mcp` | `mcpify({ auth })` after `openapi()` |
 | Be an OAuth 2.1 authorization server yourself | `@20baht/elysia-oauth-provider` | `oauthProvider({ issuer, storage, … })` |
 | Animated illustrations for empty states and sign-in pages | `@20baht/stickers` | `<baht-sticker name="…">` |
-| Line icons that play when their button or link is hovered, for any renderer or a server | `@20baht/icon` | `iconSvg(name)`, `installIconMotion()`; `@20baht/ui` already draws them for every `icon` prop |
+| Line icons that play when their button or link is hovered, for any renderer or a server | `@20baht/std/icon` | `iconSvg(name)`, `installIconMotion()`; `@20baht/ui` already draws them for every `icon` prop |
 | The elements in an Astro site, drawn on the server and live in an island | `@20baht/astro` | `integrations: [bahtui()]`, components from `@20baht/astro/elements` |
-| While developing: every element event and workflow step on one timeline, and why a field is shown, hidden, required or locked | `@20baht/devtools` (development only) | `import '@20baht/devtools/element'`, `<baht-devtools>`, `/devtools.css`; `createCollector()` without the panel |
-| A data-first app's sign-in, browser request and record packs (the `--data-first` scaffold wires it) | `@20baht/platform` | `/auth` `signIn({ issuer, storage, users, app })`, `/browser` `createRequest`, `installPack` |
+| While developing: every element event and workflow step on one timeline, and why a field is shown, hidden, required or locked | `@20baht/ui/devtools` (development only) | `import '@20baht/ui/devtools/element'`, `<baht-devtools>`, `/devtools.css`; `createCollector()` without the panel |
+| A data-first app's sign-in, people and approvers, who sees a request, inbox and request lists, browser request and record packs (the `--data-first` scaffold wires it) | `@20baht/platform` | `/auth` `signIn({ issuer, storage, users, app })`, `/people` `createPeople`, `approvers`, `/visibility` `createVisibility`, `/work` `workRoutes`, `/notices` `createNotices`, `keepTime`, `/browser` `createRequest`, `installPack` |
 | Scaffold, generate, update | `@20baht/cli` | `20baht create / g / update`, `dev` / `build` |
 | Lint, tsconfig, prettier, boundaries for an app | `@20baht/strict` | `@20baht/strict/eslint`, `/tsconfig`, `/knip`, `/depcruise` |
 
@@ -266,7 +266,7 @@ rows (`el.rows = { expenses }`, aggregated in the browser) or `el.load`, which p
 server answers with `dashboardData({ dashboard, answer })` (`@20baht/dashboard`): it folds the filters into the
 query of the definition **it** holds, never one a browser sent, and `answer` runs it, with
 `aggregateQuery(sql, shape).sql(query)` on Postgres or `aggregateRows` in memory. `@20baht/definitions` keeps
-dashboards as a kind of their own; `parseDashboard` is the gate. The charts (`<baht-bar-chart>` and the rest) live in
+dashboards when it is given `dashboardKind`; `parseDashboard` is the gate. The charts (`<baht-bar-chart>` and the rest) live in
 this package alone: register `@20baht/dashboard/element`, link `@20baht/dashboard/dashboard.css` after
 `@20baht/ui/tokens.css`, and in Angular import the directives from `@20baht/angular/dashboard`.
 
@@ -288,15 +288,16 @@ beside it that declares it with `defineForm` (`--check` in the project's check k
 schema loaded at run time (a stored definition, the builder's output) has no types and reads as
 `Record<string, unknown>`.
 
-A named format is one registry on both sides: `formatRegistry({ locale: 'th' })` from `@20baht/formats`, then
+A named format is one registry on both sides: `formatRegistry({ locale: 'th' })` from `@20baht/std/formats`, then
 `{ "formatter": "thaiId", "validators": [{ "type": "custom", "fn": "thaiId" }] }` in the schema. Functions never
 travel in JSON: the schema names them, a `Registry` supplies them. The `bahtui` skill has the authoring loop
 (`parseSchema` → `evaluate` → `walkPath` → `validateSubmission`); follow it for any schema work.
 
 **A workflow with approvals, kept on the server.** Add `runTables()` to the drizzle schema, then
 `createRuns({ db, tables, resolve, authorize })`. `start({ definition, requester, data })` validates the first
-form and opens the first approval step's tasks; `inbox(caller)` is what waits for someone; `decide(task_id, …)`
-records one decision and moves the run only when the step's `rule` is settled; `cancel`, `amend` and
+form and opens the next step's tasks; `inbox(caller)` is what waits for someone, decisions to make and forms to
+send alike (a form step is a task too: its requester's, or whoever its `assignment` names); `decide(task_id, …)`
+records one decision and moves the run only when the step's `rule` is settled; `submit(run_id, …)` sends a form step; `cancel`, `amend` and
 `reassign` are the other changes. An app with request and task tables of its own keeps them as a read model
 written in the `recorded` hook, inside the same transaction. `resolve` says who an
 `assignment` target is (people, or a position anyone entitled may claim) and `authorize` whether this caller
@@ -308,8 +309,12 @@ A run started for something the app keeps says so once: `start({ …, subject: r
 `due_in_business_days`, `due_in_hours_by`; spec 03 §4.2) opens tasks with a `due_at`. The package has no clock:
 call `runs.overdue()` from your own schedule (a cron, a queue, a Worker's alarm). It answers each late task
 once, and on a workflow with a flow script asks its `overdue` handler for effects. A late task still waits and
-is decided as any other. With a calendar of your own, hand in `dueAt` (`@20baht/workdays`' `dueAfter` for
-working days); without it a working day is 24 hours on the clock. A flow script's `updateRecord` on
+is decided as any other; `runs.dueSoon()` tells of each at three quarters of its time. With your own office hours and
+holidays, hand in `calendar` (`workCalendar({ hours, holidays, timeZone })` of `@20baht/std/workdays`, or how to read it
+in the transaction): a step that says `business_hours: true` counts its hours on it; without one a working day is 24
+hours on the clock. Say who is told in `onDue`, called in the transaction that marks the task. Work that waits for
+someone else is put on hold (`runs.hold(task, { by, reason })`, `runs.resume`) for one of the step's `hold_reasons`, its
+time standing still meanwhile (spec 03 §4.2.1); a data-first app has all of it (`@20baht/platform/notices`). A flow script's `updateRecord` on
 `@20baht/records` is carried out in the move's transaction by handing `recordEffects(records, { principal, tx,
 tables })` to `createRuns`' `effects`; every other effect stays yours, after the commit
 (`get_library('runs')`, `get_library('records')`).
@@ -389,7 +394,7 @@ Everything below is on the `20baht` MCP server (`get_doc(id)` unless said otherw
 | Records, who may touch them, their trail, their pages | `spec/13-records`, `spec/14-access`, `spec/15-audit`, `spec/16-shell` |
 | Elements, tokens, theming, SSR | `get_library('ui')`, `core/theming`, `core/ssr`, `core/frameworks/angular` (or `react`, `vanilla`); one element: `find_component`, `get_component` |
 | Server validation | `get_library('validator')` |
-| Host state | `get_library('store')` |
+| Host state | `get_doc('core/store')` |
 | The CLI and what a scaffold contains | `get_library('cli')` |
 | The exact TypeScript of a schema | `engine/types` (large: `get_doc('engine/types', { outline: true })`, then one `section`) |
 | Any library | `get_library('<name>')`: its entry points, peers and README |

@@ -7,23 +7,23 @@ description: Use when authoring or debugging a 20baht form, workflow or question
 
 One JSON schema drives everything. `@20baht/ui` renders it in the browser (Lit Web Components plus a
 DOM-free rules engine), `@20baht/validator` re-runs the same engine on the server for every submission,
-and `@20baht/store` binds the state two-way for host code. Author once, validate everywhere.
+and `@20baht/ui/store` binds the state two-way for host code. Author once, validate everywhere.
 
 | Package | Role |
 | --- | --- |
 | `@20baht/engine` | the headless engine on its own: rules, validators, workflow runtime, form session; no DOM |
 | `@20baht/ui` | the `<baht-*>` elements, the engine re-exported (`/engine`), tokens, SSR |
 | `@20baht/validator` | `parseSchema` gate, `validateSubmission`, `verifyReferences`, `exploreWorkflow`; peer `@20baht/engine` |
-| `@20baht/store` | key-value store bound to a form/workflow; React hooks |
+| `@20baht/ui/store` | key-value store bound to a form/workflow; React hooks |
 | `@20baht/angular` | Angular adapter: generated typed directives on every `<baht-*>`, `[(value)]`, store signals |
 | `@20baht/prompt` | Convert question arrays to named steps and collect validated answers |
 | `@20baht/app` | Register a form target, result schema and authorized handler |
 | `@20baht/cli` | Local prompts, remote actions, SDK generation, schema comparison and migration |
 | `@20baht/dashboard` | a dashboard from one JSON definition (spec 08): `<baht-dashboard>`, the charts, `parseDashboard`, `dashboardData` for the server |
 | `@20baht/stickers` | `<baht-sticker>` animated illustrations that follow the `--baht-*` tokens |
-| `@20baht/devtools` | development only: every element event and workflow step on one timeline, with the rule that won each field |
+| `@20baht/ui/devtools` | development only: every element event and workflow step on one timeline, with the rule that won each field |
 
-Engine, ui, validator, store, angular, cli and strict share one version and are released together; the others
+Engine, ui, validator, angular, cli and strict share one version and are released together; the others
 version on their own. The rest of the family (sign-in, OAuth, the typed Angular client, tables, formats, working
 days) and how an app puts them together is the `20baht` skill.
 Check `list_libraries` (the `20baht` MCP server) or `npm view <pkg> version` before quoting a version.
@@ -84,7 +84,7 @@ questions that use them. Keep IDs stable when changing labels.
    and one smuggling a value into a rule-hidden field (it must come back cleared from `result.data`).
 6. **Write the runs down** in the workflow's `tests` (spec 10 §14), so the next edit cannot quietly change
    where a request goes (below).
-7. **In the browser**, `<baht-devtools>` (`@20baht/devtools`, development only) shows every event and step on
+7. **In the browser**, `<baht-devtools>` (`@20baht/ui/devtools`, development only) shows every event and step on
    one timeline, why each field flag changed (`A.reason.visible → false (sick-needs-reason · hide)`), and puts a
    workflow back on any step.
 
@@ -199,10 +199,13 @@ and moves the run with the same engine (`advanceRun`, `settleStep`), so browser 
 path. An approval step says who decides it with `assignment` (`assign_to` targets and a `rule`: `any`,
 `all` or `{ "quorum": n }`; spec 03 §4.1). The host answers two questions the JSON cannot: `resolve`
 (who is this target, here) and `authorize` (may this caller decide, now). Do not walk the path or count
-votes yourself. A step may also say how long its people have (spec 03 §4.2): `due_in_hours`,
+votes yourself. A form step is a task too (spec 03 §4.3): with no `assignment` it is its requester's to send;
+with one (`rule` is `"any"` there) it is asked of whoever the targets name, a ticket a group resolves, say. A step may also say how long its people have (spec 03 §4.2): `due_in_hours`,
 `due_in_business_days`, or `due_in_hours_by` (`{ fields, hours }`: hours looked up by answers collected before
 the step, their values joined with `-`); `due_in_business_days` counts first, then a `due_in_hours_by` match,
-then `due_in_hours`. Each is a number above 0 or `parseSchema` refuses it. Late is not a state: the task still
+then `due_in_hours`. Each is a number above 0 or `parseSchema` refuses it. `business_hours: true` makes the hours
+office hours on the app's one calendar. `hold_reasons` (`[{ key, label, stops_clock }]`) lists why its work may be put on
+hold (§4.2.1); the clock stops unless the reason says `stops_clock: false`. Late is not a state: the task still
 waits, and the server is told once when the host calls `runs.overdue()`. Details: the `20baht` skill and `get_library('runs')`.
 
 ## Hard rules (engine invariants; violating one is always a bug)
@@ -223,7 +226,7 @@ waits, and the server is told once when the host calls `runs.overdue()`. Details
 ## Building an app on the libs
 
 ```bash
-bun add @20baht/ui @20baht/validator @20baht/store   # + @20baht/stickers for art
+bun add @20baht/ui @20baht/validator   # + @20baht/stickers for art
 ```
 
 - **Client:** `import '@20baht/ui'` (registers every `<baht-*>`) or per-tag
@@ -235,7 +238,7 @@ bun add @20baht/ui @20baht/validator @20baht/store   # + @20baht/stickers for ar
 - **Server:** `parseSchema` when a schema is stored or at boot; `validateSubmission` per POST, then
   `await verifyReferences(schema, result.data, registry)` when the schema has `reference` fields. Strict by
   default: an unregistered `custom` validator or `submit` script is an issue.
-- **Host state:** `createBahtStore()` + `store.bind(el)`; React hooks from `@20baht/store/react`.
+- **Host state:** `createBahtStore()` + `store.bind(el)`; React hooks from `@20baht/ui/store/react`.
 - **Stickers:** `import '@20baht/stickers/all'` then `<baht-sticker name="piggy-bank">`, or one icon from
   `@20baht/stickers/icons/<name>` (`get_library('stickers')`).
 - **Scaffolding:** `bunx @20baht/cli create <name>` (the `20baht` skill says what it wires); a page with a
@@ -248,6 +251,6 @@ points, peers and README:
 
 - `get_library('ui')`: elements, engine, tokens; `core/theming` and `core/ssr` for those two
 - `get_library('validator')`: server validation, `parseSchema`, `verifyReferences`, the Elysia route helpers
-- `get_library('store')`: two-way binding, React hooks
+- `get_doc('core/store')`: two-way binding, React hooks
 - `get_library('cli')`: scaffolding and the field DSL
 - `find_component('<what it does>')`, then `get_component('<tag>')`: one element's props, events and slots
