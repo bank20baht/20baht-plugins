@@ -125,7 +125,7 @@ Nothing here needs the rest. Most apps stop at the first or second line:
 | A form whose fields react to each other | the same: rules are part of the schema (a one-form workflow) | |
 | A wizard one person walks through | the same: `<baht-workflow>` | |
 | Approvals that wait for other people | add `@20baht/runs` (Postgres, drizzle) | only then tasks, an inbox, `resolve` and `authorize` |
-| One job with no forms at all | that library alone: `std` (`/formats`, `/workdays`, `/export`), `table-query`, `identity-client`, the four `elysia-*` | they import no other `@20baht` library |
+| One job with no forms at all | that library alone: `std` (`/formats`, `/workdays`, `/cron`, `/export`), `table-query`, `identity-client`, the four `elysia-*` | they import no other `@20baht` library |
 
 A form with no approver is the base case, not a cut-down one. Do not add `@20baht/runs`, an `assignment` or
 approval steps to an app that only collects and validates data.
@@ -192,10 +192,11 @@ Sign-in, the people and who a step is asked of, who sees a workflow's requests, 
 | Run rules or a workflow with no DOM (server, tests, scripts) | `@20baht/engine` | `evaluate`, `walkPath`, `updateWorkflow`, `advanceRun`; `runWorkflowTests(workflow, { flow })` for a workflow's own `tests` |
 | Keep a workflow run on the server: tasks, inbox, decisions | `@20baht/runs` | `/pg` `runTables()`, `createRuns({ db, tables, resolve, authorize })`; `start({ …, subject })` + `of(subject)`, `overdue()` for steps with a due time |
 | A workflow's logic as one script (routing, effects, form logic), run sandboxed and drawn as a diagram | `@20baht/script` (+ `<baht-flow-graph>` in `@20baht/ui`, `@20baht/script-editor`) | `loadFlowRunner({ onLog })` → `registry.flow`, `loadScriptRunner({ onLog })` → `registry.script` (`onLog` hears the script's `console`); `/flow` `extractFlow`, `compileFlow` |
+| Let an administrator write one of the app's own decisions (how long a task has) as a function, sandboxed, with the app's logic as its fallback | `@20baht/script/functions`, `/functions/process` | `functionProcess()`, `functionKind({ run })` in `createDefinitions({ kinds })`, `createFunctions({ active, run, onRun }).taskDue(name, …)` in `createRuns({ stepDue })`; Bun and Node only |
 | Keep form, workflow, dashboard, sheet and layout definitions in the database: draft, publish, activate | `@20baht/definitions` | `createDefinitions({ storage, kinds: [dashboardKind, sheetKind, layoutKind], flowReader: () => import('@20baht/script/flow') })` (each kind from its own package; a form and a workflow need none), `/pg` `pgStorage`, `/elysia` `definitionRoutes` |
 | Edit those definitions in a browser: forms, rules, steps, a flow script, sheets, with a live preview | `@20baht/builder` | `import '@20baht/builder/element'` (`<baht-builder>`, `value` / `baht-change`), `/builder.css`; Angular `@20baht/angular/builder` |
 | Records of classes kept as data (a CMDB, assets, tickets): a class tree whose fields are a form, numbering, relations, lists | `@20baht/records` | `createRecords({ storage, registry, hooks })`, `/pg` `recordTables` + `pgStorage`, `/elysia` `recordRoutes`; a `reference` field picks `records:<class>`; `create` / `update` with `{ tx }` in your own transaction; `recordEffects` carries out a flow script's `updateRecord` |
-| Who may read, change and administer those records, and which fields they see: policy as data | `@20baht/records/access` | `createAccess({ storage, superRoles })`, `hooks: [withAccess(access)]`, `/pg` `policyTables`, `/elysia` `accessRoutes` |
+| Who may read, change and administer those records, and which fields they see: policy as data | `@20baht/records/access` | `createAccess({ storage, superRoles })`, `hooks: [withAccess(access)]`, `/pg` `policyTables`, `/elysia` `accessRoutes`; a rule's `where` reads the record as it is, its `after` the record as written: a limit on create (`amount <= 1000`) needs an `after` on the update rule too, and `savePolicy` answers `warnings` where one is missing |
 | Who changed what, in the same transaction as the change | `@20baht/audit` | `createAudit({ storage, admins })`, `hooks: [withAccess(access), withAudit(audit)]`, `/pg` `auditTables`, `/elysia` `auditRoutes` |
 | Pages for records with no page written: list, new, one record, from a layout | `@20baht/shell` | `recordsClient`, `import '@20baht/shell/element'` (the `<baht-record-*>` slots), Angular `provideShell({ client, slots })` + `entityRoutes()` from `@20baht/angular/shell`, layouts kept as `@20baht/definitions`' `layout` kind |
 | A fixed grid people fill like a spreadsheet: typed columns, sections of rows, no formulas | `@20baht/sheet` | `<baht-sheet>` (`/element`), `parseSheet`, `validateSheet` on the server, `sheetWorkbook` → .xlsx; `sheetFieldType()` makes it a form field |
@@ -205,6 +206,7 @@ Sign-in, the people and who a step is asked of, who sees a workflow's requests, 
 | Read or write a form's values from host code | `@20baht/ui/store` | `createBahtStore()`, `store.bind(el)` |
 | Thai ID, tax ID, phone, card number, IBAN as a field format | `@20baht/std/formats` | `formatRegistry({ locale })` |
 | Due dates in working days | `@20baht/std/workdays` | `workCalendar({ weekend, holidays, timeZone })` |
+| When a cron expression runs next, or all its times in a month, in a time zone | `@20baht/std/cron` | `nextCron(expression, from, { timeZone })`, `cronTimes(expression, from, to, { timeZone, perDay })`; no timer in it |
 | Export rows as CSV or an Excel workbook (Thai that opens in Excel) | `@20baht/std/export` | `csv` / `csvStream` / `xlsx(sheets)`, `tableColumns(table)`, `download(body, filename)` |
 | Read rows in from a CSV file, each checked against a form | `@20baht/import` | `parseCsv` / `csvRows`, `guessColumns(header, form)`, `importRows(form, rows, { map })` → `valid` / `invalid`, `reportSheet(result)` |
 | Answer `<baht-table>` / `<baht-reference-dialog>` / a dashboard's datasets from Postgres | `@20baht/table-query` | `parseTableQuery`, `tableQuery(sql, shape)`, `aggregateQuery(sql, { from, columns })` |
@@ -219,7 +221,7 @@ Sign-in, the people and who a step is asked of, who sees a workflow's requests, 
 | Line icons that play when their button or link is hovered, for any renderer or a server | `@20baht/std/icon` | `iconSvg(name)`, `installIconMotion()`; `@20baht/ui` already draws them for every `icon` prop |
 | The elements in an Astro site, drawn on the server and live in an island | `@20baht/astro` | `integrations: [bahtui()]`, components from `@20baht/astro/elements` |
 | While developing: every element event and workflow step on one timeline, and why a field is shown, hidden, required or locked | `@20baht/ui/devtools` (development only) | `import '@20baht/ui/devtools/element'`, `<baht-devtools>`, `/devtools.css`; `createCollector()` without the panel |
-| A data-first app's sign-in, people and approvers, who sees a request, inbox and request lists, browser request and record packs (the `--data-first` scaffold wires it) | `@20baht/platform` | `/auth` `signIn({ issuer, storage, users, app })`, `/people` `createPeople`, `approvers`, `/visibility` `createVisibility`, `/work` `workRoutes`, `/notices` `createNotices`, `keepTime`, `/browser` `createRequest`, `installPack` |
+| A data-first app's sign-in, people and approvers, who sees a request, inbox and request lists, browser request and record packs (the `--data-first` scaffold wires it) | `@20baht/platform` | `/auth` `signIn({ issuer, storage, users, app })`, `/people` `createPeople`, `approvers`, `/visibility` `createVisibility`, `/work` `workRoutes`, `/notices` `createNotices`, `keepTime`, `/effects` `createFlowEffects`, `carriedBy` (what a flow script asks for, carried out), `/check` `createAppCheck` (a publish that names what the app has not is refused), `/browser` `createRequest`, `installPack` |
 | Scaffold, generate, update | `@20baht/cli` | `20baht create / g / update`, `dev` / `build` |
 | Lint, tsconfig, prettier, boundaries for an app | `@20baht/strict` | `@20baht/strict/eslint`, `/tsconfig`, `/knip`, `/depcruise` |
 
@@ -316,7 +318,8 @@ hours on the clock. Say who is told in `onDue`, called in the transaction that m
 someone else is put on hold (`runs.hold(task, { by, reason })`, `runs.resume`) for one of the step's `hold_reasons`, its
 time standing still meanwhile (spec 03 §4.2.1); a data-first app has all of it (`@20baht/platform/notices`). A flow script's `updateRecord` on
 `@20baht/records` is carried out in the move's transaction by handing `recordEffects(records, { principal, tx,
-tables })` to `createRuns`' `effects`; every other effect stays yours, after the commit
+tables })` to `createRuns`' `effects`; every other effect stays yours, after the commit. A data-first app has
+`updateRecord`, `notify` and `sendWebhook` from `createFlowEffects` of `@20baht/platform/effects`
 (`get_library('runs')`, `get_library('records')`).
 
 **A table from Postgres.** `<baht-table>` posts a query; the server reads it with `parseTableQuery(body)`
