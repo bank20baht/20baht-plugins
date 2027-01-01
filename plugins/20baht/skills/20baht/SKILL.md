@@ -117,7 +117,22 @@ Activation affects new starts. Preserve active runs and their decision history.
 
 ## Take only what you need
 
-Nothing here needs the rest. Most apps stop at the first or second line:
+Nothing here needs the rest. The family is taken in four levels, each adding packages to the one before and
+keeping its JSON; an app that exists starts at the lowest that does the job:
+
+| Level | What it is | Install |
+| --- | --- | --- |
+| 1 | One piece in the browser, the server untouched | one of `ui` (form, workflow, table), `sheet` (an Excel-like grid with fixed, checked columns; list `engine` beside it), `spreadsheet` (formulas), `dashboard` (charts), `stickers` |
+| 2 | The same JSON checked on the server, no database | `validator` + `engine` for a form or workflow, `table-query` for a table or dashboard, `import` + `engine` for an uploaded CSV or .xlsx; a sheet needs nothing more (`validateSheet`; for a form filled many rows at a time, `sheetOfForm(form)` in the browser and `validateFormRows(form, body)` on the server) |
+| 3 | Kept in Postgres, through drizzle | `definitions`, `runs`, `records`, `files`, `audit`, `live`: only the ones needed |
+| 4 | A whole app | `20baht create <name> --data-first` |
+
+In the folder of an app that exists, `bunx @20baht/cli add <piece> [--level 1|2|3] [--side web|server]` (from the
+CLI after 0.9.19) installs a piece at a level with the repo's own package manager, the Angular or Astro adapter
+included, and prints the first imports. Pieces: `form`, `workflow`, `table`, `sheet`, `spreadsheet`, `dashboard`,
+`stickers`, `import`. Do not scaffold an app to replace one form.
+
+By need, most apps stop at the first or second line:
 
 | The app needs | Install | Nothing else required |
 | --- | --- | --- |
@@ -358,8 +373,8 @@ tool. `/mcp` is guarded by the same resource-server code.
   handler. A body that is not JSON is `400 { reason: 'bad-body' }`; a failure is `500 { reason: 'failed' }`, never
   the error's text. Log through `onError(error, request, { requestId })` (on each plugin and on `defineApp`;
   `console.error` by default) and quote the id, not the message, to the person who reports it.
-- **An app that renders markdown fields lists `marked` and `dompurify` itself**; `@20baht/ui` only
-  peer-depends on them. One whose pages are printed imports `@20baht/ui/css/print.css` (opt-in; the elements unfold themselves for paper). One with date fields imports `@20baht/ui/css/datepicker.css`.
+- **`@20baht/ui` is one install.** What markdown fields load (`marked`, `dompurify`) comes with it; a federation
+  app still lists both, as it lists all it shares. An app whose pages are printed imports `@20baht/ui/css/print.css` (opt-in; the elements unfold themselves for paper). One with date fields imports `@20baht/ui/css/datepicker.css`.
 - **A federation app lists `@20baht/engine` beside `@20baht/ui`**, and every host and remote is on the same
   `@20baht/*` and `@angular/*` versions: shared packages are strict singletons, and a mismatch fails at
   runtime, not at build.

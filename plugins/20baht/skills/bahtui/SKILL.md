@@ -232,7 +232,7 @@ bun add @20baht/ui @20baht/validator   # + @20baht/stickers for art
 - **Client:** `import '@20baht/ui'` (registers every `<baht-*>`) or per-tag
   `@20baht/ui/components/<name>`; `import '@20baht/ui/tokens.css'`. Fonts are not bundled: load
   Anuphan, Archivo (width axis) and IBM Plex Mono yourself. Optional peers, only when used: `date` fields
-  need `@20baht/ui/css/datepicker.css` (the calendar is bahtui's own); `markdown` fields need `marked` + `dompurify`;
+  need `@20baht/ui/css/datepicker.css` (the calendar is bahtui's own); `markdown` fields need nothing more;
   SSR needs `@lit-labs/ssr`. **Angular:** `@20baht/angular` (`imports: [BAHT_UI]`, typed outputs,
   `[(value)]`). Other recipes: `get_doc('core/frameworks/react')` (or `angular`, `vanilla`).
 - **Server:** `parseSchema` when a schema is stored or at boot; `validateSubmission` per POST, then
